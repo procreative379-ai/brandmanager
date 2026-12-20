@@ -5,8 +5,8 @@
   var FUNCTION_URL = "https://functions.yandexcloud.net/d4e04dc604e5kvf0j3cv"; // URL функции (вставляется при деплое)
   var isEn = location.pathname.indexOf("/en/") === 0;
   var L = isEn
-    ? { title: "Assistant", sub: "Replies instantly", ph: "Your question…", chip1: "Services", chip2: "Cases", chip3: "Free consultation", hello: "Hi! I can tell you about Dmitry's services, cases, or set up a free 30-minute consultation. What's your question?", askName: "Your name?", askContact: "Phone, email or Telegram — how can Dmitry reach you?", askTask: "Briefly, what's the task?", done: "Done — Dmitry will contact you. Meanwhile, any other questions?", err: "Something went wrong — try again or use the contact form.", newLead: "New chat" }
-    : { title: "Ассистент Дмитрия", sub: "Отвечает мгновенно", ph: "Ваш вопрос…", chip1: "Услуги", chip2: "Кейсы", chip3: "Бесплатная консультация", hello: "Здравствуйте! Расскажу об услугах, кейсах или организую бесплатную 30-минутную консультацию. Ваш вопрос?", askName: "Как вас зовут?", askContact: "Телефон, почта или Telegram — как связаться?", askTask: "Кратко о задаче?", done: "Передал Дмитрию — он свяжется с вами. Ещё вопросы?", err: "Что-то пошло не так — попробуйте ещё раз или напишите через форму контакта.", newLead: "Новый диалог" };
+    ? { title: "Assistant", sub: "Replies instantly", ph: "Your question…", chip1: "Services", chip2: "Cases", chip3: "Free consultation", hello: "Hi! I'm Dmitry's assistant. I can tell you about his experience, or we can discuss your task — what would be more useful?", askName: "Your name?", askContact: "Phone, email or Telegram — how can Dmitry reach you?", askTask: "Briefly, what's the task?", done: "Done — Dmitry will contact you. Meanwhile, any other questions?", err: "Something went wrong — try again or use the contact form.", newLead: "New chat" }
+    : { title: "Ассистент Дмитрия", sub: "Отвечает мгновенно", ph: "Ваш вопрос…", chip1: "Услуги", chip2: "Кейсы", chip3: "Бесплатная консультация", hello: "Здравствуйте! Я — ассистент Дмитрия. Могу рассказать о его опыте и услугах, а могу обсудить вашу задачу. Что вам интереснее?", askName: "Как вас зовут?", askContact: "Телефон, почта или Telegram — как связаться?", askTask: "Кратко о задаче?", done: "Передал Дмитрию — он свяжется с вами. Ещё вопросы?", err: "Что-то пошло не так — попробуйте ещё раз или напишите через форму контакта.", newLead: "Новый диалог" };
 
   var historyMsgs = [];
   var leadState = null; // {step:'name'|'contact'|'task', name, contact, task}
@@ -15,9 +15,11 @@
   /* ---- DOM ---- */
   var css = document.createElement("style");
   css.textContent = [
-    "#bm-ast-btn{position:fixed;right:20px;bottom:20px;width:56px;height:56px;border-radius:50%;background:#111;border:1px solid #333;cursor:pointer;z-index:9999;display:flex;align-items:center;justify-content:center;transition:transform .15s}",
-    "#bm-ast-btn:hover{transform:scale(1.06)}",
-    "#bm-ast-btn svg{width:26px;height:26px;stroke:#fff}",
+    "#bm-ast-btn{position:fixed;right:20px;bottom:20px;width:60px;height:60px;border-radius:50%;background:#d4693f;border:none;cursor:pointer;z-index:9999;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 16px rgba(212,105,63,.45);transition:transform .15s,background .15s}",
+    "#bm-ast-btn:hover{transform:scale(1.08);background:#b8542c}",
+    "#bm-ast-btn svg{width:28px;height:28px;stroke:#fff}",
+    "#bm-ast-btn::after{content:'';position:absolute;inset:0;border-radius:50%;animation:bm-ast-pulse 2.4s infinite}",
+    "@keyframes bm-ast-pulse{0%{box-shadow:0 0 0 0 rgba(212,105,63,.45)}70%{box-shadow:0 0 0 18px rgba(212,105,63,0)}100%{box-shadow:0 0 0 0 rgba(212,105,63,0)}}",
     "#bm-ast-panel{position:fixed;right:20px;bottom:88px;width:340px;max-width:calc(100vw - 32px);height:480px;max-height:calc(100vh - 120px);background:#fff;color:#1a1a1a;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.35);z-index:9999;display:none;flex-direction:column;overflow:hidden;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}",
     "#bm-ast-panel.open{display:flex}",
     "#bm-ast-head{background:#111;color:#fff;padding:12px 14px;flex:0 0 auto}",

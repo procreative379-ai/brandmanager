@@ -8,7 +8,15 @@
     ? { title: "Assistant", sub: "Replies instantly", ph: "Your question…", chip1: "Services", chip2: "Cases", chip3: "Free consultation", hello: "Hi! I'm Dmitry's assistant. I can tell you about his experience, or we can discuss your task — what would be more useful?", askName: "Your name?", askContact: "Phone, email or Telegram — how can Dmitry reach you?", askTask: "Briefly, what's the task?", done: "Done — Dmitry will contact you. Meanwhile, any other questions?", err: "Something went wrong — try again or use the contact form.", newLead: "New chat" }
     : { title: "Ассистент Дмитрия", sub: "Отвечает мгновенно", ph: "Ваш вопрос…", chip1: "Услуги", chip2: "Кейсы", chip3: "Бесплатная консультация", hello: "Здравствуйте! Я — ассистент Дмитрия. Могу рассказать о его опыте и услугах, а могу обсудить вашу задачу. Что вам интереснее?", askName: "Как вас зовут?", askContact: "Телефон, почта или Telegram — как связаться?", askTask: "Кратко о задаче?", done: "Передал Дмитрию — он свяжется с вами. Ещё вопросы?", err: "Что-то пошло не так — попробуйте ещё раз или напишите через форму контакта.", newLead: "Новый диалог" };
 
+  var CONTACT_RE = /(\+?\d[\d\s()\-]{8,}\d)|([\w.+-]+@[\w-]+\.[\w.]+)|((?:t\.me\/|@)[A-Za-z0-9_]{3,})/;
   var historyMsgs = [];
+  try {
+    var savedSess = sessionStorage.getItem("bm-ast");
+    if (savedSess) { var sd = JSON.parse(savedSess); historyMsgs = sd.msgs || []; msgCount = sd.count || 0; }
+  } catch (_) {}
+  function persist() {
+    try { sessionStorage.setItem("bm-ast", JSON.stringify({ msgs: historyMsgs.slice(-20), count: msgCount })); } catch (_) {}
+  }
   var leadState = null; // {step:'name'|'contact'|'task', name, contact, task}
   var msgCount = 0;
 
@@ -85,6 +93,7 @@
       if (d.error) throw new Error(d.error);
       var reply = d.reply || "…";
       historyMsgs.push({ role: "assistant", text: reply });
+      persist();
       return reply;
     });
   }
@@ -95,8 +104,22 @@
     addMsg(L.askName, "bot");
   }
 
+  function finishLead() {
+    leadState.step = "done";
+    addMsg(isEn ? "Sending…" : "Отправляю…", "bot");
+    callFunction(isEn
+      ? "The visitor left a contact. Confirm politely and say Dmitry will reach out."
+      : "Посетитель оставил контакт. Вежливо подтверди и скажи, что Дмитрий свяжется.")
+      .then(function (reply) { addMsg(reply, "bot"); addMsg(L.done, "bot"); })
+      .catch(function () { addMsg(L.err, "bot"); });
+  }
+
   function handleLeadInput(text) {
-    if (leadState.step === "name") { leadState.name = text; leadState.step = "contact"; addMsg(L.askContact, "bot"); }
+    if (leadState.step === "name") {
+      leadState.name = text;
+      if (leadState.direct) { finishLead(); return; }
+      leadState.step = "contact"; addMsg(L.askContact, "bot");
+    }
     else if (leadState.step === "contact") { leadState.contact = text; leadState.step = "task"; addMsg(L.askTask, "bot"); }
     else if (leadState.step === "task") {
       leadState.task = text; leadState.step = "done";
@@ -114,7 +137,13 @@
     panel.classList.toggle("open");
     if (panel.classList.contains("open") && !msgs.dataset.greeted) {
       msgs.dataset.greeted = "1";
-      addMsg(L.hello, "bot");
+      if (historyMsgs.length > 1) {
+        for (var i = 0; i < historyMsgs.length; i++) {
+          addMsg(historyMsgs[i].text, historyMsgs[i].role === "user" ? "user" : "bot");
+        }
+      } else {
+        addMsg(L.hello, "bot");
+      }
     }
     if (panel.classList.contains("open")) input.focus();
   });
@@ -144,8 +173,17 @@
     if (leadState && leadState.step !== "done") { addMsg(text, "user"); handleLeadInput(text); return; }
     addMsg(text, "user");
     msgCount++;
+    var cm = text.match(CONTACT_RE);
     addMsg(isEn ? "Thinking…" : "Думаю…", "bot");
-    callFunction(text).then(function (reply) { replaceLast(reply); }).catch(function () { replaceLast(L.err); });
+    callFunction(text).then(function (reply) {
+      replaceLast(reply);
+      if (cm && (!leadState || leadState.step === "done")) {
+        leadState = { step: "name", name: "", contact: cm[0].trim(), task: text, direct: true };
+        addMsg((isEn ? "Got your contact: " : "Записал ваш контакт: ") + leadState.contact +
+          (isEn ? ". What should Dmitry call you? He will reach out to you."
+                : ". Как к вам обращаться? Дмитрий свяжется с вами."), "bot");
+      }
+    }).catch(function () { replaceLast(L.err); });
   }
 
   panel.querySelector("#bm-ast-send").addEventListener("click", send);
